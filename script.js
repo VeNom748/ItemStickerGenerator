@@ -8,10 +8,12 @@ let searchDebounceTimeout;
 // DOM elements
 const excelFileInput = document.getElementById("excel-file");
 const loadDefaultBtn = document.getElementById("load-default-btn");
+const loadRateMasterBtn = document.getElementById("load-ratemaster-btn");
 const searchInput = document.getElementById("search-input");
 const searchBtn = document.getElementById("search-btn");
 const fromIdInput = document.getElementById("from-id");
 const toIdInput = document.getElementById("to-id");
+const stickerTypeSelect = document.getElementById("sticker-type");
 const printRangeBtn = document.getElementById("print-range-btn");
 const itemGrid = document.getElementById("item-grid");
 const selectedItemsContainer = document.getElementById(
@@ -30,9 +32,21 @@ const closeModal = document.querySelector(".close");
 const actualPrintBtn = document.getElementById("actual-print-btn");
 const printContent = document.getElementById("print-content");
 
+// Add product form elements
+const showAddFormBtn = document.getElementById("show-add-form-btn");
+const addProductForm = document.getElementById("add-product-form");
+const newEancodeInput = document.getElementById("new-eancode");
+const newItemIdInput = document.getElementById("new-item-id");
+const newProductNameInput = document.getElementById("new-product-name");
+const newMrpInput = document.getElementById("new-mrp");
+const newSalePriceInput = document.getElementById("new-sale-price");
+const saveProductBtn = document.getElementById("save-product-btn");
+const cancelFormBtn = document.getElementById("cancel-form-btn");
+
 // Event listeners
 excelFileInput.addEventListener("change", handleFileUpload);
 // loadDefaultBtn.addEventListener("click", loadDefaultCSV);
+loadRateMasterBtn.addEventListener("click", loadRateMasterCSV);
 searchInput.addEventListener("input", debounceSearchItems); // Real-time search
 printRangeBtn.addEventListener("click", printRangeOfItems);
 printBtn.addEventListener("click", showPriceEditModal);
@@ -45,6 +59,9 @@ closeModal.addEventListener(
   () => (printPreviewModal.style.display = "none")
 );
 actualPrintBtn.addEventListener("click", () => window.print());
+showAddFormBtn.addEventListener("click", showAddProductForm);
+saveProductBtn.addEventListener("click", addNewProduct);
+cancelFormBtn.addEventListener("click", hideAddProductForm);
 
 // Initialize the app
 document.addEventListener("DOMContentLoaded", function () {
@@ -165,6 +182,56 @@ function loadDefaultCSV() {
     });
 }
 
+// Load RateMaster CSV file
+function loadRateMasterCSV() {
+  // Try to load the specific RateMaster file first
+  fetch("RateMaster30072025.CSV")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Could not load RateMaster30072025.CSV file");
+      }
+      return response.text();
+    })
+    .then((csv) => {
+      itemsData = parseCSV(csv);
+      displayItems(itemsData);
+      alert(
+        `RateMaster CSV loaded successfully! ${itemsData.length} items loaded.`
+      );
+      console.log("RateMaster CSV loaded:", itemsData.length, "items");
+    })
+    .catch((error) => {
+      console.error("Error loading RateMaster CSV:", error);
+
+      // Try to load itemmaster.csv as fallback
+      fetch("itemmaster.csv")
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error("Could not load itemmaster.csv file either");
+          }
+          return response.text();
+        })
+        .then((csv) => {
+          itemsData = parseCSV(csv);
+          displayItems(itemsData);
+          alert(
+            `Fallback: ItemMaster CSV loaded successfully! ${itemsData.length} items loaded.`
+          );
+          console.log(
+            "Fallback ItemMaster CSV loaded:",
+            itemsData.length,
+            "items"
+          );
+        })
+        .catch((fallbackError) => {
+          console.error("Error loading fallback CSV:", fallbackError);
+          alert(
+            "Error: Could not load RateMaster30072025.CSV or itemmaster.csv. Please make sure at least one of these files exists in the project folder, or upload a file manually."
+          );
+        });
+    });
+}
+
 // Display items in the grid
 function displayItems(items) {
   itemGrid.innerHTML = "";
@@ -263,7 +330,8 @@ function printRangeOfItems() {
   }
 
   // Print the range items directly
-  printRangeDirectly(rangeItems);
+  const stickerType = stickerTypeSelect.value;
+  printRangeDirectly(rangeItems, stickerType);
 
   alert(
     `Range print completed for ${rangeItems.length} items (index ${fromIndex} to ${toIndex})`
@@ -406,8 +474,17 @@ function printWithInlineTemplate(items) {
 }
 
 // Print range directly without price editing modal
-function printRangeDirectly(itemsToPrint = selectedItems) {
-  console.log("Starting printRangeDirectly with", itemsToPrint.length, "items");
+function printRangeDirectly(
+  itemsToPrint = selectedItems,
+  stickerType = "discount"
+) {
+  console.log(
+    "Starting printRangeDirectly with",
+    itemsToPrint.length,
+    "items",
+    "Type:",
+    stickerType
+  );
 
   // Generate CSS and HTML content directly
   let productBoxesHtml = "";
@@ -428,44 +505,92 @@ function printRangeDirectly(itemsToPrint = selectedItems) {
 
     // Check if discount has decimal values to adjust font size class
     const hasDecimal = discount % 1 !== 0;
+    const salePriceDigits = (item.SALE_PRICE || "0")
+      .toString()
+      .replace(/\./g, "").length;
+
+    console.log(salePriceDigits);
     const discountSizeClass =
-      discount > 999
+      discount > 999 || salePriceDigits > 4
         ? "discount-amount-sm"
         : discount > 99
         ? "discount-amount-medium"
         : hasDecimal
         ? "discount-amount-small"
         : "discount-amount-large";
+
+    const priceSizeClass =
+      item.SALE_PRICE > 999
+        ? "price-amount-sm"
+        : item.SALE_PRICE > 99
+        ? "price-amount-medium"
+        : hasDecimal
+        ? "price-amount-small"
+        : "price-amount-large";
+
     //  <div class="logo-container">
     //           <img src="mauliMart1.png" alt="Mauli Mart Logo" class="product-logo">
     //         </div>
-    if (discount > 0) {
-      productBoxesHtml += `
-        <div class="product-box">
-       
-          <div class="product-discount">
-            <div class="discount-container">
-              <span class="discount-currency">₹</span>
-              <span class="discount-amount ${discountSizeClass}">${
-        discount || "0"
-      }</span>
-              <span class="discount-text">OFF</span>
+    if (discount > 0 || stickerType === "price-only") {
+      if (stickerType === "price-only") {
+        // Price-only sticker - show only sale price
+        productBoxesHtml += `
+          <div class="product-box">
+            <div class="logo-container">
+
+            </div>
+            <div class="product-discount">
+              <div class="discount-container">
+                <span class="discount-currency">₹</span>
+                <span class="discount-amount ${priceSizeClass}">${
+          item.SALE_PRICE || "0"
+        }</span>
+                <span class="only-text">Only</span>
+              </div>
+            </div>
+            <div class="${nameClass} product-name-container">${
+          item.SHORT_NAME || "N/A"
+        }</div>
+            <div class="price-container">
+              <span class="mrp-price mrp-strikethrough">MRP ₹${
+                item.MRP || "0"
+              }</span>
+             
+             
             </div>
           </div>
-          <div class="${nameClass} product-name-container">${
-        item.SHORT_NAME || "N/A"
-      }</div>
-          <div class="price-container">
-            <span class="mrp-price mrp-strikethrough">MRP ₹${
-              item.MRP || "0"
-            }</span>
-            <span class="price-separator"></span>
-            <span class="sale-price">Mauli Mart Price ₹${
-              item.SALE_PRICE || "0"
-            }</span>
+        `;
+      } else {
+        // Discount sticker - show discount amount
+        productBoxesHtml += `
+          <div class="product-box">
+            <div class="logo-container">
+
+            </div>
+            <div class="product-discount">
+              <div class="discount-container">
+                <span class="discount-currency">₹</span>
+                <span class="discount-amount ${discountSizeClass}">${
+          discount || "0"
+        }</span>
+                <span class="discount-text">OFF</span>
+              </div>
+            </div>
+            <div class="${nameClass} product-name-container">${
+          item.SHORT_NAME || "N/A"
+        }</div>
+            <div class="price-container">
+              <span class="mrp-price mrp-strikethrough">MRP ₹${
+                item.MRP || "0"
+              }</span>
+              <span class="price-separator"></span>
+              <span class="sale-price">Mauli Mart Price ₹${
+                item.SALE_PRICE || "0"
+              }</span>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
     }
   });
 
@@ -552,6 +677,7 @@ function printRangeDirectly(itemsToPrint = selectedItems) {
                 line-height: 0.8;
                 margin: 0;
             }
+                
             .discount-amount-large {
                 font-size: 11rem;
             }
@@ -567,6 +693,24 @@ function printRangeDirectly(itemsToPrint = selectedItems) {
             .discount-text {
                 font-size: 1.5rem;
             }
+
+            .price-amount-large {
+                font-size: 10rem;
+            }
+            .price-amount-small {
+                font-size: 7rem;
+            }
+            .price-amount-sm {
+                font-size: 6rem;
+            }
+            .price-amount-medium {
+                font-size: 9rem;
+            }
+            .price-text {
+                font-size: 1.2rem;
+            }
+
+
             .product-name-container {
                 text-align: center;
                 margin: 1mm 0 0mm 0;
@@ -871,26 +1015,33 @@ function showPrintPreview() {
         const discountFontSize = hasDecimal ? "6.5rem" : "8rem";
         if (discount > 0) {
           productBoxesHtml += `
-            <div class="product-box">
-                <div class="product-discount" style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
-                  <div style="display: flex; align-items: flex-end; justify-content: center;position:relative;">
-                    <span style="font-size:3rem; margin-bottom:1.5rem;">₹</span>
-                    <span style="font-size:${discountFontSize}; font-weight:bold; margin:0 10px;">${
+  
+          <div class="product-box">
+            <div class="logo-container">
+
+            </div>
+            <div class="product-discount">
+              <div class="discount-container">
+                <span class="discount-currency">₹</span>
+                <span class="discount-amount ${discountSizeClass}">${
             discount || "0"
           }</span>
-                    <span style="font-size:8rem; font-weight:bold; margin:0 10px;"></span>
-                     <span style="font-size:1.8rem; margin-top:-1rem;position:absolute;bottom:1.5rem;right:-1.5rem;">OFF</span>
-                  </div>
-                </div>
-                 <div class="${nameClass}">${item.SHORT_NAME || "N/A"}</div>
-                <div style="width:100%;display:flex;align-items:center;justify-content:center;margin-top:2px;margin-bottom:3px;">
-                  <span class="mrp-price">MRP ₹${item.MRP || "0"}</span>
-                  <span style="border-left:2px solid #000;height:1.5em;margin:0 10px;"></span>
-                  <span class="sale-price">Mauli Mart Price ₹${
-                    item.SALE_PRICE || "0"
-                  }</span>
-                </div>
+                <span class="discount-text">OFF</span>
+              </div>
             </div>
+            <div class="${nameClass} product-name-container">${
+            item.SHORT_NAME || "N/A"
+          }</div>
+            <div class="price-container">
+              <span class="mrp-price mrp-strikethrough">MRP ₹${
+                item.MRP || "0"
+              }</span>
+              <span class="price-separator"></span>
+              <span class="sale-price">Mauli Mart Price ₹${
+                item.SALE_PRICE || "0"
+              }</span>
+            </div>
+          </div>
         `;
         }
       });
@@ -930,4 +1081,216 @@ function showPrintPreview() {
       console.log("Falling back to inline template");
       printWithInlineTemplate(selectedItems);
     });
+}
+
+// Clear the add product form
+function clearAddProductForm() {
+  newEancodeInput.value = "";
+  newItemIdInput.value = "";
+  newProductNameInput.value = "";
+  newMrpInput.value = "";
+  newSalePriceInput.value = "";
+}
+
+// Generate next available item ID
+function generateNextItemId() {
+  if (itemsData.length === 0) {
+    return "10001"; // Start from 10001 if no items exist
+  }
+
+  // Find the highest numeric item ID
+  let maxId = 0;
+  itemsData.forEach((item) => {
+    const id = parseInt(item.ITEM_ID);
+    if (!isNaN(id) && id > maxId) {
+      maxId = id;
+    }
+  });
+
+  // Return next ID
+  return (maxId + 1).toString();
+}
+
+// Show add product form
+function showAddProductForm() {
+  // Generate and set the next item ID
+  const nextId = generateNextItemId();
+  newItemIdInput.value = nextId;
+
+  // Show the form
+  addProductForm.style.display = "block";
+  showAddFormBtn.style.display = "none";
+
+  // Focus on the first input field
+  newEancodeInput.focus();
+}
+
+// Hide add product form
+function hideAddProductForm() {
+  // Hide the form and clear it
+  addProductForm.style.display = "none";
+  showAddFormBtn.style.display = "block";
+  clearAddProductForm();
+}
+
+// Add new product to rate master
+function addNewProduct() {
+  // Get form values
+  const eancode = newEancodeInput.value.trim();
+  const itemId = newItemIdInput.value.trim(); // This is auto-generated
+  const productName = newProductNameInput.value.trim();
+  const mrp = parseFloat(newMrpInput.value.trim());
+  const salePrice = parseFloat(newSalePriceInput.value.trim());
+
+  // Validate required fields (no need to check itemId since it's auto-generated)
+  if (!productName) {
+    alert("Product Name is required");
+    newProductNameInput.focus();
+    return;
+  }
+
+  if (!mrp || mrp <= 0) {
+    alert("Please enter a valid MRP");
+    newMrpInput.focus();
+    return;
+  }
+
+  if (!salePrice || salePrice < 0) {
+    alert("Please enter a valid Sale Price");
+    newSalePriceInput.focus();
+    return;
+  }
+
+  if (salePrice > mrp) {
+    alert("Sale Price cannot be greater than MRP");
+    newSalePriceInput.focus();
+    return;
+  }
+
+  // Check if item ID already exists (shouldn't happen with auto-generation, but safety check)
+  const existingItem = itemsData.find((item) => item.ITEM_ID === itemId);
+  if (existingItem) {
+    // This shouldn't happen with auto-generation, but if it does, generate a new ID
+    const newId = generateNextItemId();
+    newItemIdInput.value = newId;
+    alert(`Item ID conflict detected. New ID ${newId} has been assigned.`);
+    return; // Let user review and submit again
+  }
+
+  // Create new product object
+  const currentDate = new Date();
+  const formattedDate = currentDate
+    .toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "2-digit",
+    })
+    .replace(/ /g, "-")
+    .toUpperCase();
+
+  const formattedDateTime =
+    currentDate.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }) +
+    " " +
+    currentDate.toLocaleTimeString("en-GB", {
+      hour12: false,
+    });
+
+  const newProduct = {
+    SITE_CODE: "ST01",
+    MAIN_EANCODE: eancode || "",
+    ITEM_ID: itemId,
+    SHORT_NAME: productName,
+    MRP: mrp,
+    SALE_PRICE: salePrice,
+    ST_DATE: formattedDate,
+    END_DATE: "31-DEC-99",
+    TRAN_USER_ID: "USER",
+    TRAN_DATE: formattedDateTime,
+  };
+
+  // Add new item (no update logic needed since IDs are unique)
+  itemsData.push(newProduct);
+  alert(
+    `Product "${productName}" has been added successfully with ID: ${itemId}`
+  );
+
+  // Refresh the display
+  displayItems(itemsData);
+
+  // Hide the form and clear it
+  hideAddProductForm();
+
+  // Generate and download updated CSV
+  downloadUpdatedCSV();
+}
+
+// Generate CSV content from itemsData
+function generateCSVContent() {
+  // CSV Headers
+  const headers = [
+    "SITE_CODE",
+    "MAIN_EANCODE",
+    "ITEM_ID",
+    "SHORT_NAME",
+    "MRP",
+    "SALE_PRICE",
+    "ST_DATE",
+    "END_DATE",
+    "TRAN_USER_ID",
+    "TRAN_DATE",
+  ];
+
+  let csvContent = headers.join(",") + "\n";
+
+  // Add data rows
+  itemsData.forEach((item) => {
+    const row = [
+      item.SITE_CODE || "",
+      item.MAIN_EANCODE || "",
+      item.ITEM_ID || "",
+      `"${(item.SHORT_NAME || "").replace(/"/g, '""')}"`, // Escape quotes in product names
+      item.MRP || "",
+      item.SALE_PRICE || "",
+      item.ST_DATE || "",
+      item.END_DATE || "",
+      item.TRAN_USER_ID || "",
+      item.TRAN_DATE || "",
+    ];
+    csvContent += row.join(",") + "\n";
+  });
+
+  return csvContent;
+}
+
+// Download updated CSV file
+function downloadUpdatedCSV() {
+  try {
+    const csvContent = generateCSVContent();
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+
+    // Create download link
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+
+    // Generate filename with current date
+    const currentDate = new Date();
+    const dateString = currentDate.toISOString().slice(0, 10).replace(/-/g, "");
+    link.setAttribute("download", `RateMaster_${dateString}.csv`);
+
+    // Trigger download
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    console.log("CSV file downloaded successfully");
+  } catch (error) {
+    console.error("Error downloading CSV:", error);
+    alert("Error downloading CSV file. Please try again.");
+  }
 }
