@@ -61,6 +61,18 @@ h1 {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
+.qty-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.8rem;
+  color: #667eea;
+  font-weight: 600;
+}
+
+.qty-hint.qty-hint-warn {
+  color: #e05555;
+}
+
 .toggle-buttons {
   display: flex;
   gap: 10px;
@@ -89,7 +101,7 @@ h1 {
   color: white;
 }
 
-#print-btn {
+#add-btn {
   width: 100%;
   padding: 15px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -103,13 +115,143 @@ h1 {
   margin-top: 10px;
 }
 
-#print-btn:hover {
+#add-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
 }
 
-#print-btn:active {
+#add-btn:active {
   transform: translateY(0);
+}
+
+.items-section {
+  margin-top: 30px;
+  border-top: 2px solid #e0e0e0;
+  padding-top: 24px;
+}
+
+.items-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.items-header h2 {
+  font-size: 1.2rem;
+  color: #333;
+}
+
+.items-count {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+
+.items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+  min-height: 48px;
+}
+
+.empty-message {
+  color: #aaa;
+  font-size: 0.9rem;
+  text-align: center;
+  padding: 14px 0;
+}
+
+.item-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f7f7ff;
+  border: 1.5px solid #d0d0f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.item-name {
+  font-weight: 700;
+  color: #333;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-details {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.remove-btn {
+  background: none;
+  border: 1.5px solid #e05555;
+  color: #e05555;
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s, color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-btn:hover {
+  background: #e05555;
+  color: white;
+}
+
+.total-stickers {
+  font-size: 0.85rem;
+  color: #555;
+  text-align: right;
+  margin-top: 4px;
+}
+
+#print-btn {
+  width: 100%;
+  padding: 15px;
+  background: linear-gradient(135deg, #43a047 0%, #2e7d32 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#print-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(67, 160, 71, 0.35);
+}
+
+#print-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+#print-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
 }
 
 /* Responsive design */

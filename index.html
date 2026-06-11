@@ -53,9 +53,11 @@
               id="quantity"
               placeholder="Enter quantity"
               min="1"
+              max="10"
               value="1"
               required
             />
+            <span class="qty-hint" id="qty-hint">10 stickers remaining</span>
           </div>
 
           <div class="form-group">
@@ -74,8 +76,19 @@
             </div>
           </div>
 
-          <button type="submit" id="print-btn">Print Stickers</button>
+          <button type="submit" id="add-btn">Add Item</button>
         </form>
+      </div>
+
+      <div class="items-section">
+        <div class="items-header">
+          <h2>Items to Print</h2>
+          <span class="items-count" id="items-count">0 / 10</span>
+        </div>
+        <div id="items-list" class="items-list">
+          <p class="empty-message">No items added yet</p>
+        </div>
+        <button id="print-btn" disabled>Print All Stickers</button>
       </div>
     </div>
 

@@ -6,15 +6,21 @@ const salePriceInput = document.getElementById("sale-price");
 const quantityInput = document.getElementById("quantity");
 const discountTypeBtn = document.getElementById("discount-type");
 const priceOnlyTypeBtn = document.getElementById("price-only-type");
+const itemsListEl = document.getElementById("items-list");
+const itemsCountEl = document.getElementById("items-count");
+const printBtn = document.getElementById("print-btn");
+const qtyHint = document.getElementById("qty-hint");
 
-let selectedStickerType = "discount"; // default type
+let selectedStickerType = "discount";
+let items = [];
+const MAX_STICKERS = 10;
 
-// Event listeners
 stickerForm.addEventListener("submit", handleFormSubmit);
 discountTypeBtn.addEventListener("click", () => setStickerType("discount"));
 priceOnlyTypeBtn.addEventListener("click", () => setStickerType("price-only"));
+printBtn.addEventListener("click", printAll);
+quantityInput.addEventListener("input", updateQtyHint);
 
-// Set sticker type
 function setStickerType(type) {
   selectedStickerType = type;
   if (type === "discount") {
@@ -26,7 +32,26 @@ function setStickerType(type) {
   }
 }
 
-// Handle form submission
+function usedStickers() {
+  return items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+function remainingStickers() {
+  return MAX_STICKERS - usedStickers();
+}
+
+function updateQtyHint() {
+  const remaining = remainingStickers();
+  quantityInput.max = remaining;
+  if (remaining <= 0) {
+    qtyHint.textContent = "No stickers remaining";
+    qtyHint.classList.add("qty-hint-warn");
+  } else {
+    qtyHint.textContent = `${remaining} sticker${remaining === 1 ? "" : "s"} remaining`;
+    qtyHint.classList.remove("qty-hint-warn");
+  }
+}
+
 function handleFormSubmit(e) {
   e.preventDefault();
 
@@ -51,22 +76,86 @@ function handleFormSubmit(e) {
     return;
   }
 
-  // Create item object
-  const item = {
-    SHORT_NAME: productName,
-    MRP: mrp.toFixed(2),
-    SALE_PRICE: salePrice.toFixed(2),
-  };
+  const remaining = remainingStickers();
+  if (quantity > remaining) {
+    alert(`Only ${remaining} sticker${remaining === 1 ? "" : "s"} remaining. Reduce the quantity.`);
+    quantityInput.value = remaining > 0 ? remaining : 1;
+    return;
+  }
 
-  // Create array with the item repeated by quantity
-  const items = Array(quantity).fill(item);
+  items.push({
+    productName,
+    mrp: mrp.toFixed(2),
+    salePrice: salePrice.toFixed(2),
+    quantity,
+    stickerType: selectedStickerType,
+  });
 
-  // Print the stickers
-  printStickers(items, selectedStickerType);
+  renderItemsList();
+  stickerForm.reset();
+  setStickerType("discount");
+  updateQtyHint();
+  productNameInput.focus();
 }
 
-// Print stickers function
-function printStickers(items, stickerType = "discount") {
+function removeItem(index) {
+  items.splice(index, 1);
+  renderItemsList();
+  updateQtyHint();
+}
+
+function renderItemsList() {
+  const used = usedStickers();
+  itemsCountEl.textContent = `${used} / ${MAX_STICKERS} stickers`;
+  printBtn.disabled = items.length === 0;
+
+  if (items.length === 0) {
+    itemsListEl.innerHTML = '<p class="empty-message">No items added yet</p>';
+    return;
+  }
+
+  const totalStickers = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  itemsListEl.innerHTML =
+    items
+      .map(
+        (item, index) => `
+    <div class="item-card">
+      <div class="item-info">
+        <span class="item-name">${item.productName}</span>
+        <span class="item-details">
+          MRP: ₹${item.mrp} &nbsp;|&nbsp; Price: ₹${item.salePrice} &nbsp;|&nbsp;
+          Qty: ${item.quantity} sticker${item.quantity > 1 ? "s" : ""} &nbsp;|&nbsp;
+          ${item.stickerType === "discount" ? "Discount OFF" : "Price Only"}
+        </span>
+      </div>
+      <button class="remove-btn" onclick="removeItem(${index})" title="Remove">✕</button>
+    </div>
+  `
+      )
+      .join("") +
+    `<p class="total-stickers">Total stickers to print: <strong>${totalStickers}</strong></p>`;
+}
+
+function printAll() {
+  if (items.length === 0) return;
+
+  const allStickers = [];
+  items.forEach((item) => {
+    for (let i = 0; i < item.quantity; i++) {
+      allStickers.push({
+        SHORT_NAME: item.productName,
+        MRP: item.mrp,
+        SALE_PRICE: item.salePrice,
+        stickerType: item.stickerType,
+      });
+    }
+  });
+
+  printStickers(allStickers);
+}
+
+function printStickers(items) {
   let productBoxesHtml = "";
 
   items.forEach((item) => {
@@ -79,8 +168,7 @@ function printStickers(items, stickerType = "discount") {
       parseFloat(item.MRP || 0) - parseFloat(item.SALE_PRICE || 0);
     const salePrice = parseFloat(item.SALE_PRICE || 0);
 
-    if (stickerType === "discount") {
-      // Discount OFF sticker
+    if (item.stickerType === "discount") {
       let discountAmountClass = "discount-amount-large";
       if (discount >= 1000) {
         discountAmountClass = "discount-amount-small";
@@ -93,28 +181,19 @@ function printStickers(items, stickerType = "discount") {
           <div class="product-discount">
             <div class="discount-container">
               <span class="discount-currency">₹</span>
-              <span class="discount-amount ${discountAmountClass}">${Math.round(
-        discount
-      )}</span>
+              <span class="discount-amount ${discountAmountClass}">${Math.round(discount)}</span>
               <span class="discount-text">OFF</span>
             </div>
           </div>
-          <div class="${nameClass} product-name-container">${
-        item.SHORT_NAME || "N/A"
-      }</div>
+          <div class="${nameClass} product-name-container">${item.SHORT_NAME || "N/A"}</div>
           <div class="price-container">
-            <span class="mrp-price mrp-strikethrough">MRP ₹${
-              item.MRP || "0"
-            }</span>
+            <span class="mrp-price mrp-strikethrough">MRP ₹${item.MRP || "0"}</span>
             <span class="price-separator"></span>
-            <span class="sale-price">Mauli Mart Price ₹${
-              item.SALE_PRICE || "0"
-            }</span>
+            <span class="sale-price">Mauli Mart Price ₹${item.SALE_PRICE || "0"}</span>
           </div>
         </div>
       `;
     } else {
-      // Price Only sticker
       let priceAmountClass = "discount-amount-large";
       if (salePrice >= 1000) {
         priceAmountClass = "discount-amount-small";
@@ -127,19 +206,13 @@ function printStickers(items, stickerType = "discount") {
           <div class="product-discount">
             <div class="discount-container">
               <span class="discount-currency">₹</span>
-              <span class="discount-amount ${priceAmountClass}">${Math.round(
-        salePrice
-      )}</span>
+              <span class="discount-amount ${priceAmountClass}">${Math.round(salePrice)}</span>
               <span class="discount-text">Only</span>
             </div>
           </div>
-          <div class="${nameClass} product-name-container">${
-        item.SHORT_NAME || "N/A"
-      }</div>
+          <div class="${nameClass} product-name-container">${item.SHORT_NAME || "N/A"}</div>
           <div class="price-container" style="justify-content: center;">
-            <span class="sale-price">Mauli Mart Price ₹${
-              item.SALE_PRICE || "0"
-            }</span>
+            <span class="sale-price">Mauli Mart Price ₹${item.SALE_PRICE || "0"}</span>
           </div>
         </div>
       `;
@@ -268,14 +341,15 @@ function printStickers(items, stickerType = "discount") {
     </html>
   `;
 
-  // Open new window and print
   const printWindow = window.open("", "_blank");
   printWindow.document.write(fullHtml);
   printWindow.document.close();
   printWindow.focus();
 
-  // Wait for content to load, then print
   setTimeout(() => {
     printWindow.print();
   }, 500);
 }
+
+// initialise hint on page load
+updateQtyHint();
